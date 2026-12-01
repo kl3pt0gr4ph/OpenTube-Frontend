@@ -4,8 +4,7 @@
  * The contract under test is docs/proxy-contract.md. The proxy runs against a
  * real HTTP server standing in for googlevideo.com, so streaming, transparent
  * decompression, connection reuse and aborts all go through the same undici
- * client as production. Abort tests assert on the upstream side: what matters is
- * that googlevideo sees the connection close, not just that the client stopped.
+ * client as production.
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -306,6 +305,85 @@ describe('ranged requests', () => {
 			expect(upstream.exchanges).toHaveLength(0);
 		}
 	);
+});
+
+describe('progressive MP4 (muxed fallback, native <video> element)', () => {
+	const MP4_QUERY =
+		'expire=1761339600&ei=Xy7aZ1-QH8OCvdIP4p2u0Ak&id=o-AMx3cQ9vZ2Rk&itag=18&source=youtube' +
+		'&requiressl=yes&mime=video%2Fmp4&dur=212.045&ratebypass=yes' +
+		'&sparams=expire%2Cei%2Cid%2Citag%2Csource%2Crequiressl%2Cmime%2Cdur%2Cratebypass' +
+		'&sig=AJfQdSswRgIhAOk6t7h3F1x_2Z%3D%3D';
+	const file = testBytes(2 * 1024 * 1024);
+	const total = file.length;
+
+	const nativeRequest = (range: string, init: RequestInit = {}): Request =>
+		proxyRequest(`${MP4_QUERY}&${hostParam()}`, { ...init, headers: { range } });
+
+	it('answers the opening bytes=0- request with 206 and the whole file', async () => {
+		const { options } = setup();
+		upstream.handle(serveBytes(file));
+
+		const res = await proxyStream(nativeRequest('bytes=0-'), options);
+
+		// A 200 here would leave the element unable to seek
+		expect(res.status).toBe(206);
+		expect(res.headers.get('content-type')).toBe('video/mp4');
+		expect(res.headers.get('accept-ranges')).toBe('bytes');
+		expect(res.headers.get('content-range')).toBe(`bytes 0-${total - 1}/${total}`);
+		expect(res.headers.get('content-length')).toBe(String(total));
+		expect(sameBytes(await bytesOf(res), file)).toBe(true);
+
+		const [exchange] = upstream.exchanges;
+		expect(exchange.url).toBe(`/videoplayback?${MP4_QUERY}`);
+		expect(exchange.headers.range).toBe('bytes=0-');
+	});
+
+	it('serves a read from near the end of the file (moov atom after the media data)', async () => {
+		const { options } = setup();
+		upstream.handle(serveBytes(file));
+		const start = total - 64 * 1024;
+
+		const res = await proxyStream(nativeRequest(`bytes=${start}-`), options);
+
+		expect(res.status).toBe(206);
+		expect(res.headers.get('content-range')).toBe(`bytes ${start}-${total - 1}/${total}`);
+		expect(res.headers.get('content-length')).toBe(String(total - start));
+		expect(sameBytes(await bytesOf(res), file.subarray(start))).toBe(true);
+		expect(upstream.exchanges[0].headers.range).toBe(`bytes=${start}-`);
+	});
+
+	it('serves a seek into the middle of the file', async () => {
+		const { options } = setup();
+		upstream.handle(serveBytes(file));
+		const start = 1024 * 1024 + 123;
+
+		const res = await proxyStream(nativeRequest(`bytes=${start}-`), options);
+
+		expect(res.status).toBe(206);
+		expect(res.headers.get('content-range')).toBe(`bytes ${start}-${total - 1}/${total}`);
+		expect(sameBytes(await bytesOf(res), file.subarray(start))).toBe(true);
+	});
+
+	it('closes the open-ended download when the element abandons it to seek', async () => {
+		const { options } = setup();
+		const drip = dripBytes(file, 16 * 1024);
+		upstream.handle(drip.handler);
+		const controller = new AbortController();
+
+		const res = await proxyStream(
+			nativeRequest('bytes=0-', { signal: controller.signal }),
+			options
+		);
+		const reader = (res.body as ReadableStream<Uint8Array>).getReader();
+		await reader.read();
+		controller.abort();
+
+		expect(await within(upstream.exchanges[0].outcome, 2000, 'upstream download left open')).toBe(
+			'client-disconnected'
+		);
+		drip.release();
+		await reader.read().catch(() => undefined);
+	});
 });
 
 describe('response headers', () => {
