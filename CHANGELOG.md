@@ -23,9 +23,11 @@ The format is based on [keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - A channel that can't be loaded shows an error instead of an empty channel page titled "Error Loading Channel". ([#127])
+- Videos that fall back to a single muxed MP4 (SABR-restriction) now play for viewers who aren't on the server's network. ([#132])
 
 [#120]: https://github.com/kl3pt0gr4ph/OpenTube-Frontend/pull/120
 [#127]: https://github.com/kl3pt0gr4ph/OpenTube-Frontend/pull/127
+[#132]: https://github.com/kl3pt0gr4ph/OpenTube-Frontend/pull/132
 
 ## [0.6.3] - 2026-11-13
 

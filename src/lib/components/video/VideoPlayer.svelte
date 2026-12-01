@@ -81,6 +81,10 @@
 		const url = config.manifestUrl;
 		const mimeType: string = config.isMuxed ? 'video/mp4' : 'application/dash+xml';
 
+		const playbackUrl: string = config.isMuxed
+			? (toProxyUrl(url, { proxyBase: PROXY_URL, origin: window.location.origin }) ?? url)
+			: url;
+
 		loadedUrl = url;
 		applyingPreferences = true;
 
@@ -89,7 +93,7 @@
 				player.configure(buildPlayerConfig(preferences));
 			}
 
-			await player.load(url, null, mimeType);
+			await player.load(playbackUrl, null, mimeType);
 
 			if (!config.isMuxed && preferences.textLanguage) {
 				await player.setTextTrackVisibility(true);

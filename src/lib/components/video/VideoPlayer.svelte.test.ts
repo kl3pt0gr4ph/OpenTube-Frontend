@@ -684,6 +684,51 @@ describe('VideoPlayer.svelte', () => {
 			);
 		});
 
+		describe('muxed progressive fallback', () => {
+			const GV_HOST = 'rr3---sn-25ge7nsk.googlevideo.com';
+			const muxedConfig: VideoPlayerConfig = {
+				...mockConfig,
+				manifestUrl: `https://${GV_HOST}/videoplayback?id=123&itag=18&mime=video%2Fmp4`,
+				isMuxed: true
+			};
+
+			const loadedUrl = (call: number = 0): URL =>
+				new URL(mockPlayerInstance.load.mock.calls[call][0] as string);
+
+			it('loads a googlevideo URL through the proxy instead of directly', async () => {
+				await renderAndWaitForInit(muxedConfig);
+
+				const url = loadedUrl();
+				expect(url.host).toBe('localhost:8888');
+				expect(url.pathname.endsWith('/videoplayback')).toBe(true);
+				expect(url.searchParams.get('host')).toBe(GV_HOST);
+				expect(url.searchParams.get('id')).toBe('123');
+				expect(url.searchParams.get('itag')).toBe('18');
+				// The <video> element sends its own Range header, so no range param
+				expect(url.searchParams.has('range')).toBe(false);
+				expect(mockPlayerInstance.load.mock.calls[0][2]).toBe('video/mp4');
+			});
+
+			it('loads it once, without the load effect seeing the proxied URL as new', async () => {
+				await renderAndWaitForInit(muxedConfig);
+				await new Promise((resolve) => setTimeout(resolve, 50));
+
+				expect(mockPlayerInstance.load).toHaveBeenCalledTimes(1);
+			});
+
+			it('proxies it again on retry', async () => {
+				const { container, getByRole } = await renderAndWaitForInit(muxedConfig);
+				getErrorListener()({ detail: { category: 1, code: 1002, severity: 2 } });
+				await waitForErrorOverlay(container);
+
+				await fireEvent.click(getByRole('button', { name: /retry/i }));
+
+				await waitFor(() => expect(mockPlayerInstance.load).toHaveBeenCalledTimes(2));
+				expect(loadedUrl(1).host).toBe('localhost:8888');
+				expect(loadedUrl(1).searchParams.get('host')).toBe(GV_HOST);
+			});
+		});
+
 		it('should handle empty poster', async () => {
 			const config = { ...mockConfig, poster: '' };
 			const { container } = render(VideoPlayer, { config });
