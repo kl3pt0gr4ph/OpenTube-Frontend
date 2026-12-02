@@ -1,26 +1,26 @@
 <script lang="ts">
 	import { onMount, onDestroy, tick } from 'svelte';
-	import { SvelteURL } from 'svelte/reactivity';
 	import { browser } from '$app/env';
 	import { PUBLIC_PROXY_URL } from '$app/env/public';
 	import VideoPlayerError, {
 		type ShakaErrorDetail
 	} from '#lib/components/video/VideoPlayerError.svelte';
-	import type { VideoPlayerConfig } from '#lib/adapters/player.js';
+	import type { VideoPlayerConfig } from '#lib/adapters/player.ts';
 	import type {
 		ShakaPlayerInstance,
 		ShakaRequest,
 		ShakaUIConfiguration,
 		ShakaUIOverlayInstance,
 		ShakaVariantChangedEvent
-	} from '#lib/player/shaka.js';
+	} from '#lib/player/shaka.ts';
 	import {
 		DEFAULT_PREFERENCES,
 		loadPreferences,
 		savePreferences,
 		type PlayerPreferences
-	} from '#lib/player/preferences.js';
-	import { buildPlayerConfig } from '#lib/player/config.js';
+	} from '#lib/player/preferences.ts';
+	import { buildPlayerConfig } from '#lib/player/config.ts';
+	import { toProxyUrl } from '#lib/player/proxy.ts';
 
 	let { config }: { config: VideoPlayerConfig } = $props();
 
@@ -81,6 +81,10 @@
 		const url = config.manifestUrl;
 		const mimeType: string = config.isMuxed ? 'video/mp4' : 'application/dash+xml';
 
+		const playbackUrl: string = config.isMuxed
+			? (toProxyUrl(url, { proxyBase: PROXY_URL, origin: window.location.origin }) ?? url)
+			: url;
+
 		loadedUrl = url;
 		applyingPreferences = true;
 
@@ -89,7 +93,7 @@
 				player.configure(buildPlayerConfig(preferences));
 			}
 
-			await player.load(url, null, mimeType);
+			await player.load(playbackUrl, null, mimeType);
 
 			if (!config.isMuxed && preferences.textLanguage) {
 				await player.setTextTrackVisibility(true);
@@ -238,35 +242,21 @@
 			player.addEventListener('textchanged', handleTextSelectionChanged);
 			player.addEventListener('texttrackvisibility', handleTextSelectionChanged);
 
-			// Request filter to proxy googlevideo.com URLs
+			// Request filter to proxy googlevideo.com URLs. Runs for every request type
 			const networkingEngine = player.getNetworkingEngine();
 			if (networkingEngine) {
 				networkingEngine.registerRequestFilter((type: number, request: ShakaRequest) => {
-					// Type 1 = SEGMENT, Type 2 = MANIFEST (also covers direct MP4 initial fetch)
-					const originalUrl = new URL(request.uris[0]);
+					// The proxy reads the range from a query param, so the header is dropped
+					const range: string | undefined = request.headers.Range?.split('=')[1];
+					const proxied: string | null = toProxyUrl(request.uris[0], {
+						proxyBase: PROXY_URL,
+						origin: window.location.origin,
+						range
+					});
+					if (!proxied) return;
 
-					if (originalUrl.host.endsWith('.googlevideo.com')) {
-						originalUrl.searchParams.set('host', originalUrl.host);
-
-						// Parse proxy URL
-						const proxyBase = PROXY_URL.startsWith('/')
-							? `${window.location.origin}${PROXY_URL}`
-							: PROXY_URL;
-
-						// Build the new proxied URL
-						const proxyUrl = new SvelteURL(proxyBase);
-						proxyUrl.pathname = new SvelteURL(proxyBase).pathname + originalUrl.pathname;
-						proxyUrl.search = originalUrl.search;
-
-						// Handle Range header conversion to query parameter
-						if (request.headers.Range) {
-							const rangeValue = request.headers.Range.split('=')[1];
-							proxyUrl.searchParams.set('range', rangeValue);
-							request.headers = {};
-						}
-
-						request.uris[0] = proxyUrl.toString();
-					}
+					request.uris[0] = proxied;
+					if (range) request.headers = {};
 				});
 			}
 

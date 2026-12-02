@@ -8,7 +8,7 @@ The format is based on [keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- The channel page's Playlists tab lists the channel's playlists, with "Load more" pagination, replacing the "coming soon" placeholder. ([120])
+- The channel page's Playlists tab lists the channel's playlists, with "Load more" pagination, replacing the "coming soon" placeholder. ([#120])
 - Shorts, Livestreams and Albums tabs on the channel page, each with "Load more" pagination. ([#120])
 
 ### Changed
@@ -16,16 +16,17 @@ The format is based on [keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The channel page shows only the tabs the channel has, instead of always showing Videos and Playlists. ([#120])
 - Tabs other than Videos are fetched the first time they are opened. ([#120])
 - Live and upcoming streams on the Livestreams tab are listed but can't be opened, because live playback needs HLS, which isn't supported yet. Finished streams play as normal. ([#120])
-- Live and upcoming streams on the Livestreams tab are listed but can't be opened, because live playback needs HLS, which isn't supported yet. Finished streams play as normal. ([#120])
 - When a video, channel or search fails to load, the page says why, using the API's `errorCode`: private, age-restricted, members-only, not available in the server's country, removed, YouTube blocking the server, or the API being unreachable. Any other code, including codes the API adds later, shows a generic error. ([#127])
 - The Retry button only appears when trying again could help, so it's no longer offered for a private or removed video. ([#127])
 
 ### Fixed
 
 - A channel that can't be loaded shows an error instead of an empty channel page titled "Error Loading Channel". ([#127])
+- Videos that fall back to a single muxed MP4 (SABR-restriction) now play for viewers who aren't on the server's network. ([#133])
 
 [#120]: https://github.com/kl3pt0gr4ph/OpenTube-Frontend/pull/120
 [#127]: https://github.com/kl3pt0gr4ph/OpenTube-Frontend/pull/127
+[#133]: https://github.com/kl3pt0gr4ph/OpenTube-Frontend/pull/133
 
 ## [0.6.3] - 2026-11-13
 
