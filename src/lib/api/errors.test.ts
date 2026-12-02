@@ -75,6 +75,22 @@ describe('parseApiError', () => {
 		});
 	});
 
+	it('keeps the detail field when the API includes it', async () => {
+		const error = await parseApiError(json(errorBody({ detail: 'ParsingException: …' }), 403));
+
+		expect(error.detail).toBe('ParsingException: …');
+	});
+
+	it.each([
+		['absent', errorBody()],
+		['empty', errorBody({ detail: '' })],
+		['not a string', { ...errorBody(), detail: { nested: true } }]
+	])('leaves detail undefined when it is %s', async (_label, body) => {
+		const error = await parseApiError(json(body, 403));
+
+		expect(error.detail).toBeUndefined();
+	});
+
 	it.each([
 		['unreachable', 502],
 		['timeout', 504]

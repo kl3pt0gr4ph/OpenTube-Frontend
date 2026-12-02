@@ -51,17 +51,20 @@ export interface ApiErrorInit {
 	errorCode: ApiErrorCode;
 	message: string;
 	cause?: unknown;
+	detail?: string;
 }
 
 export class ApiError extends Error {
 	override readonly name = 'ApiError';
 	readonly status: number;
 	readonly errorCode: ApiErrorCode;
+	readonly detail?: string;
 
-	constructor({ status, errorCode, message, cause }: ApiErrorInit) {
+	constructor({ status, errorCode, detail, message, cause }: ApiErrorInit) {
 		super(message, cause === undefined ? undefined : { cause });
 		this.status = status;
 		this.errorCode = errorCode;
+		this.detail = detail;
 	}
 }
 
@@ -86,7 +89,8 @@ export async function parseApiError(res: Response): Promise<ApiError> {
 		return new ApiError({
 			status,
 			errorCode: body.errorCode,
-			message: body.message ?? statusMessage
+			message: body.message ?? statusMessage,
+			detail: body.detail
 		});
 	}
 
@@ -106,11 +110,17 @@ async function readJson(res: Response): Promise<unknown> {
 	}
 }
 
-function backendErrorBody(body: unknown): { errorCode: string; message: string | null } | null {
+function backendErrorBody(
+	body: unknown
+): { errorCode: string; message: string | null; detail?: string } | null {
 	if (typeof body !== 'object' || body === null) return null;
 
-	const { errorCode, message } = body as Partial<Record<keyof ErrorResponse, unknown>>;
+	const { errorCode, message, detail } = body as Partial<Record<keyof ErrorResponse, unknown>>;
 	if (typeof errorCode !== 'string' || errorCode === '') return null;
 
-	return { errorCode, message: typeof message === 'string' && message !== '' ? message : null };
+	return {
+		errorCode,
+		message: typeof message === 'string' && message !== '' ? message : null,
+		...(typeof detail === 'string' && detail !== '' ? { detail } : {})
+	};
 }
