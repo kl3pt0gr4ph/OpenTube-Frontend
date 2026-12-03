@@ -28,6 +28,12 @@ const unavailable = (title: string, message: string): ErrorCopy => ({
 	retryable: false
 });
 
+const invalidLink = (subject: ErrorSubject): ErrorCopy =>
+	unavailable(
+		`Invalid ${subject} link`,
+		`This ${subject} ID isn't valid. Check the link and try again.`
+	);
+
 const COPY: Partial<Record<KnownErrorCode, (subject: ErrorSubject) => ErrorCopy>> = {
 	CONTENT_UNAVAILABLE: (subject) =>
 		unavailable(
@@ -55,6 +61,9 @@ const COPY: Partial<Record<KnownErrorCode, (subject: ErrorSubject) => ErrorCopy>
 			'Account terminated',
 			`The YouTube account behind this ${subject} has been terminated.`
 		),
+	NOT_FOUND: () => unavailable('Page not found', "There's nothing at this address."),
+	VALIDATION_ERROR: (subject) => invalidLink(subject),
+	MISSING_PARAMETER: (subject) => invalidLink(subject),
 	NO_STREAMS_AVAILABLE: () => ({
 		variant: 'warning',
 		title: 'No playable streams',

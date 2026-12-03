@@ -40,7 +40,10 @@ describe('adaptError', () => {
 		['UPSTREAM_BLOCKED', 'warning', 'YouTube is blocking this server', true],
 		['UPSTREAM_UNREACHABLE', 'error', "Can't reach YouTube", true],
 		['UPSTREAM_CHANGED', 'error', 'YouTube has changed', false],
-		['API_UNREACHABLE', 'error', "Can't reach the server", true]
+		['API_UNREACHABLE', 'error', "Can't reach the server", true],
+		['NOT_FOUND', 'info', 'Page not found', false],
+		['VALIDATION_ERROR', 'info', 'Invalid video link', false],
+		['MISSING_PARAMETER', 'info', 'Invalid video link', false]
 	])('gives %s its own card', (errorCode, variant, title, retryable) => {
 		expect(adaptError(apiError(errorCode), 'video')).toMatchObject({
 			errorCode,
