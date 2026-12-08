@@ -1,5 +1,6 @@
-import type { Handle } from '@sveltejs/kit/hooks';
+import type { Handle, HandleServerError } from '@sveltejs/kit/hooks';
 import { withSecurityHeaders } from '#lib/server/securityHeaders.ts';
+import { appErrorFor } from '#lib/loaders/pageError.ts';
 
 /** Headers on fetched responses that universal loads may read after hydration. */
 const SERIALIZED_RESPONSE_HEADERS: ReadonlySet<string> = new Set([
@@ -14,3 +15,5 @@ export const handle: Handle = async ({ event, resolve }): Promise<Response> => {
 	});
 	return withSecurityHeaders(response);
 };
+
+export const handleError: HandleServerError = appErrorFor;

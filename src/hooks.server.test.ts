@@ -9,7 +9,7 @@
 import { describe, it, expect } from 'vitest';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { ResolveOptions } from '@sveltejs/kit/hooks';
-import { handle } from './hooks.server';
+import { handle, handleError } from './hooks.server';
 import { SECURITY_HEADERS, withSecurityHeaders } from '#lib/server/securityHeaders.ts';
 
 function runHandle(response: Response) {
@@ -98,5 +98,17 @@ describe('withSecurityHeaders', () => {
 		expect(res.status).toBe(302);
 		expect(res.headers.get('location')).toBe('http://opentube.local/elsewhere');
 		expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+	});
+});
+
+describe('handleError', () => {
+	it('gives SvelteKit errors an errorCode', () => {
+		const result = handleError({
+			kind: 'framework',
+			error: { status: 404, message: 'Not Found' },
+			event: {} as RequestEvent
+		});
+
+		expect(result).toEqual({ errorCode: 'NOT_FOUND' });
 	});
 });
