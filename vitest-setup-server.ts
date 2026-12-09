@@ -9,6 +9,13 @@ import { beforeEach, afterEach, beforeAll, vi } from 'vitest';
 import './src/tests/matchers';
 import { memoryStorage } from './src/tests/helpers/memoryStorage';
 
+vi.mock('$app/env', () => ({
+	browser: false,
+	building: false,
+	dev: false,
+	version: 'test'
+}));
+
 vi.mock('$app/env/public', () => ({
 	PUBLIC_API_URL: 'http://localhost:8000/api/v1',
 	PUBLIC_PROXY_URL: 'http://localhost:8888'
