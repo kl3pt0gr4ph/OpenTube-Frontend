@@ -36,7 +36,6 @@
 
 	let relatedItems = $derived(data.relatedItems ?? []);
 	let comments = $derived(data.comments ?? []);
-	let error = $derived(data.error ?? null);
 	let playlistId = $derived(data.playlistId ?? null);
 	let playlistIndex = $derived(data.playlistIndex ?? 0);
 
@@ -62,26 +61,16 @@
 </script>
 
 <div class="bg-primary w-full">
-	{#if error || !hasValidManifest}
-		<!-- Full-width centered error states -->
+	{#if !hasValidManifest}
+		<!-- Loaded, but with no manifest to play -->
 		<div class="flex min-h-screen items-center justify-center px-4">
-			{#if error}
-				<ErrorCard
-					variant={error.variant}
-					title={error.title}
-					message={error.message}
-					showRetry={error.retryable}
-					onRetry={() => window.location.reload()}
-				/>
-			{:else}
-				<ErrorCard
-					variant="warning"
-					title="No Streams Available"
-					message="Unable to load DASH manifest for this video. The video may be unavailable or restricted."
-					showRetry={true}
-					onRetry={() => window.location.reload()}
-				/>
-			{/if}
+			<ErrorCard
+				variant="warning"
+				title="No Streams Available"
+				message="Unable to load DASH manifest for this video. The video may be unavailable or restricted."
+				showRetry={true}
+				onRetry={() => window.location.reload()}
+			/>
 		</div>
 	{:else}
 		<!-- Desktop Layout (lg and above) - Two columns -->

@@ -8,31 +8,8 @@ import {
 } from '#lib/adapters/channel.ts';
 import thumbnailPlaceholder from '#lib/assets/placeholders/thumbnailFallback.svg';
 import logoPlaceholder from '#lib/assets/placeholders/logofallback.svg';
-import { adaptError } from '#lib/adapters/error.ts';
+import { pageError } from '#lib/loaders/pageError.ts';
 import { type ChannelPageData } from '../../routes/channel/[channelId]/+page';
-
-/**
- * Creates error page data with safe defaults
- */
-function createErrorPageData(error: unknown): ChannelPageData {
-	return {
-		channel: {
-			id: '',
-			name: 'Error Loading Channel',
-			handle: '',
-			avatarUrl: null,
-			bannerUrl: null,
-			description: null,
-			subscriberCount: '0',
-			videoCount: 0,
-			verified: false
-		},
-		tabs: [],
-		videos: [],
-		nextPage: null,
-		error: adaptError(error, 'channel')
-	};
-}
 
 export async function loadChannelData(
 	channelId: string,
@@ -62,7 +39,6 @@ export async function loadChannelData(
 			nextPage: videoPage.nextPage
 		};
 	} catch (error) {
-		console.error('Error loading channel data:', error);
-		return createErrorPageData(error);
+		pageError(error);
 	}
 }

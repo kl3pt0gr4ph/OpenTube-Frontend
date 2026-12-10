@@ -20,52 +20,7 @@ import { getVideoThumbnails } from '#lib/api/thumbnails.ts';
 import { getPlaylist } from '#lib/api/playlist.ts';
 import { getVideoComments } from '#lib/api/comments.ts';
 import { adaptCommentResponse, type CommentConfig } from '#lib/adapters/comments.ts';
-import { adaptError, type ErrorConfig } from '#lib/adapters/error.ts';
-
-interface ErrorPageData {
-	videoId: string;
-	playerConfig: { manifestUrl: string; duration: number; poster: string };
-	metadata: {
-		title: string;
-		description: string;
-		channelName: string;
-		channelAvatar: null;
-		viewCount: number;
-		uploadDate: string;
-		likeCount: number;
-		dislikeCount: number;
-		subscriberCount: number;
-	};
-	relatedItems: RelatedItemConfig[];
-	error?: ErrorConfig;
-}
-
-/**
- * Creates error page data with default values
- */
-function createErrorPageData(error: unknown, videoId: string): ErrorPageData {
-	return <ErrorPageData>{
-		videoId,
-		playerConfig: {
-			manifestUrl: '',
-			duration: 0,
-			poster: thumbnailPlaceholder
-		},
-		metadata: {
-			title: 'Error Loading Video',
-			description: 'Failed to load video information',
-			channelName: 'Unknown',
-			channelAvatar: null,
-			viewCount: 0,
-			uploadDate: '',
-			likeCount: 0,
-			dislikeCount: 0,
-			subscriberCount: 0
-		},
-		relatedItems: [],
-		error: adaptError(error, 'video')
-	};
-}
+import { pageError } from '#lib/loaders/pageError.ts';
 
 export interface VideoPageData {
 	playerConfig: VideoPlayerConfig;
@@ -77,7 +32,6 @@ export interface VideoPageData {
 	playlistVideos?: RelatedVideoConfig[] | null;
 	playlistInfo?: PlaylistInfoConfig | null;
 	videoId?: string | null;
-	error?: ErrorConfig;
 }
 
 /**
@@ -146,7 +100,6 @@ export const load: PageLoad = async ({ params, url, fetch }): Promise<VideoPageD
 			playlistInfo
 		};
 	} catch (error) {
-		console.error('Error loading video data:', error);
-		return createErrorPageData(error, params.id);
+		pageError(error);
 	}
 };
