@@ -1,8 +1,9 @@
 import type { PageLoad } from './$types';
-import { getKioskInfo, type KioskInfoApiResponse } from '#lib/api/kiosk.js';
-import { adaptKioskVideos, type KioskVideoConfig } from '#lib/adapters/kiosk.js';
+import { getKioskInfo, type KioskInfoApiResponse } from '#lib/api/kiosk.ts';
+import { adaptKioskVideos, type KioskVideoConfig } from '#lib/adapters/kiosk.ts';
 import defaultThumbnail from '#lib/assets/placeholders/thumbnailFallback.svg';
 import defaultAvatar from '#lib/assets/placeholders/logofallback.svg';
+import { pageError } from '#lib/loaders/pageError.ts';
 
 const DEFAULT_THUMBNAIL: string = defaultThumbnail;
 const DEFAULT_AVATAR: string = defaultAvatar;
@@ -24,6 +25,13 @@ export const load: PageLoad = async ({ fetch }): Promise<{ sections: KioskSectio
 	const results: PromiseSettledResult<KioskInfoApiResponse>[] = await Promise.allSettled(
 		KIOSKS.map(({ id }): Promise<KioskInfoApiResponse> => getKioskInfo(id, fetch))
 	);
+
+	const failures = results.filter(
+		(result): result is PromiseRejectedResult => result.status === 'rejected'
+	);
+	if (failures.length === results.length) {
+		pageError(failures[0].reason);
+	}
 
 	const sections: KioskSection[] = [];
 

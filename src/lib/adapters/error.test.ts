@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { ApiError } from '#lib/api/errors.ts';
-import { adaptError, GENERIC_ERROR } from '#lib/adapters/error.ts';
+import {
+	adaptError,
+	adaptErrorCode,
+	errorSubjectForRoute,
+	GENERIC_ERROR
+} from '#lib/adapters/error.ts';
 
 const apiError = (errorCode: string, status: number = 500): ApiError =>
 	new ApiError({ status, errorCode, message: 'Message from the API.' });
@@ -35,7 +40,10 @@ describe('adaptError', () => {
 		['UPSTREAM_BLOCKED', 'warning', 'YouTube is blocking this server', true],
 		['UPSTREAM_UNREACHABLE', 'error', "Can't reach YouTube", true],
 		['UPSTREAM_CHANGED', 'error', 'YouTube has changed', false],
-		['API_UNREACHABLE', 'error', "Can't reach the server", true]
+		['API_UNREACHABLE', 'error', "Can't reach the server", true],
+		['NOT_FOUND', 'info', 'Page not found', false],
+		['VALIDATION_ERROR', 'info', 'Invalid video link', false],
+		['MISSING_PARAMETER', 'info', 'Invalid video link', false]
 	])('gives %s its own card', (errorCode, variant, title, retryable) => {
 		expect(adaptError(apiError(errorCode), 'video')).toMatchObject({
 			errorCode,
@@ -53,5 +61,39 @@ describe('adaptError', () => {
 		['a thrown non-Error', 'oops', 'UNKNOWN_ERROR']
 	])('gives the generic card for %s', (_label, error, errorCode) => {
 		expect(adaptError(error, 'video')).toEqual({ errorCode, ...GENERIC_ERROR });
+	});
+});
+
+describe('adaptErrorCode', () => {
+	it('gives the same card as adaptError, from the code alone', () => {
+		expect(adaptErrorCode('CONTENT_PRIVATE', 'channel')).toEqual(
+			adaptError(apiError('CONTENT_PRIVATE', 403), 'channel')
+		);
+	});
+
+	it('words the copy for content when no subject is given', () => {
+		expect(adaptErrorCode('CONTENT_UNAVAILABLE')).toMatchObject({
+			title: 'Content unavailable'
+		});
+	});
+
+	it.each(['SOMETHING_NEW', 'EXTRACTION_ERROR', 'constructor', 'UNKNOWN_ERROR'])(
+		'gives the generic card for %s',
+		(errorCode) => {
+			expect(adaptErrorCode(errorCode)).toEqual({ errorCode, ...GENERIC_ERROR });
+		}
+	);
+});
+
+describe('errorSubjectForRoute', () => {
+	it.each([
+		['/video/[id]', 'video'],
+		['/channel/[channelId]', 'channel'],
+		['/results', 'content'],
+		['/', 'content'],
+		['/constructor', 'content'],
+		[null, 'content']
+	])('maps %s to %s', (routeId, subject) => {
+		expect(errorSubjectForRoute(routeId)).toBe(subject);
 	});
 });

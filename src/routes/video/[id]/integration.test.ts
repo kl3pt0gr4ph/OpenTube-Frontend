@@ -8,7 +8,6 @@ import relatedVideosFixture from '../../../tests/fixtures/api/relatedVideosRespo
 import playlistResponseFixture from '../../../tests/fixtures/api/playlistResponse.json';
 import commentsResponseFixture from '../../../tests/fixtures/api/commentsResponse.json';
 import type { RelatedVideoConfig } from '#lib/adapters/related.ts';
-import { GENERIC_ERROR } from '#lib/adapters/error.ts';
 
 const createMockManifestXml = (duration: string = 'PT2M56S'): string =>
 	manifestXmlFixture
@@ -29,8 +28,9 @@ const createManifestResponse = (
 const failedResponse = { ok: false, status: 500, statusText: 'Internal Server Error' };
 
 /** An error response the way NewPipeExtractorAPI sends it */
-const apiErrorResponse = (status: number, errorCode: string): Response =>
-	new Response(JSON.stringify({ status, errorCode, message: 'Message from the API.' }), {
+/** An error response the way NewPipeExtractorAPI sends it */
+const apiErrorResponse = (status: number, errorCode: string, detail?: string): Response =>
+	new Response(JSON.stringify({ status, errorCode, message: 'Message from the API.', detail }), {
 		status
 	});
 
@@ -130,7 +130,6 @@ describe('video/[id] load function integration', () => {
 		expect(result.playlistIndex).toBeNull();
 		expect(result.playlistVideos).toBeNull();
 		expect(result.playlistInfo).toBeNull();
-		expect(result.error).toBeUndefined();
 	});
 
 	it('propagates the muxed flag and direct URL for muxed-progressive streams', async () => {
@@ -150,7 +149,6 @@ describe('video/[id] load function integration', () => {
 			'https://rr3---sn-test.googlevideo.com/videoplayback?id=123'
 		);
 		expect(result.playerConfig.duration).toBe(0);
-		expect(result.error).toBeUndefined();
 	});
 
 	describe('playlist context', () => {
@@ -196,7 +194,6 @@ describe('video/[id] load function integration', () => {
 
 			const result = await runLoad(fetch, '?playlist=glitch-playlist-id&index=1');
 
-			expect(result.error).toBeUndefined();
 			expect(result.playlistId).toBe('glitch-playlist-id');
 			expect(result.playlistVideos).toBeNull();
 			expect(result.playlistInfo).toBeNull();
@@ -215,7 +212,6 @@ describe('video/[id] load function integration', () => {
 			expect(result.metadata.title).toBe('MURDER DRONES - Pilot');
 			expect(result.playerConfig.manifestUrl).toBe('blob:mock-manifest-url');
 			expect(result.relatedItems).toEqual([]);
-			expect(result.error).toBeUndefined();
 			expect(warnSpy).toHaveBeenCalledWith('Failed to fetch related items:', expect.any(Error));
 		});
 
@@ -227,7 +223,6 @@ describe('video/[id] load function integration', () => {
 			const result = await runLoad(fetch);
 
 			expect(result.metadata.title).toBe('MURDER DRONES - Pilot');
-			expect(result.error).toBeUndefined();
 			// NOTE: adjust if the loader's comments .catch yields null instead of []
 			expect(result.comments).toEqual([]);
 		});
@@ -235,41 +230,50 @@ describe('video/[id] load function integration', () => {
 
 	describe('error handling', () => {
 		it.each([
-			[
-				'a private video',
-				403,
-				'CONTENT_PRIVATE',
-				{ variant: 'info', title: 'Private video', retryable: false }
-			],
-			['an errorCode the frontend has never heard of', 500, 'BRAND_NEW_CODE', GENERIC_ERROR]
-		])('returns error page data for %s', async (_label, status, errorCode, card) => {
+			['a private video', 403, 'CONTENT_PRIVATE'],
+			['an errorCode the frontend has never heard of', 500, 'BRAND_NEW_CODE']
+		])('throws %s to the error page', async (_label, status, errorCode) => {
 			const fetch = createRouteFetch({ details: () => apiErrorResponse(status, errorCode) });
-			vi.spyOn(console, 'error').mockImplementation(() => {});
 
-			const result = await runLoad(fetch);
+			await expect(runLoad(fetch)).rejects.toMatchObject({
+				status,
+				body: { status, errorCode, message: 'Message from the API.' }
+			});
+		});
 
-			expect(result.metadata.title).toBe('Error Loading Video');
-			expect(result.error).toMatchObject({ errorCode, ...card });
-			expect(result.playerConfig.manifestUrl).toBe('');
-			expect(result.relatedItems).toEqual([]);
+		it('throws a manifest failure to the error page', async () => {
+			const fetch = createRouteFetch({
+				dash: () => apiErrorResponse(503, 'NO_STREAMS_AVAILABLE')
+			});
+
+			await expect(runLoad(fetch)).rejects.toMatchObject({
+				status: 503,
+				body: { errorCode: 'NO_STREAMS_AVAILABLE' }
+			});
 		});
 
 		it.each([
 			['an Error', new Error('Network connection failed')],
 			['a non-Error value', 'String error'],
 			['undefined', undefined]
-		])('reports the API as unreachable when fetch rejects with %s', async (_label, rejection) => {
+		])('throws API_UNREACHABLE as a 502 when fetch rejects with %s', async (_label, rejection) => {
 			const fetch = vi.fn().mockRejectedValue(rejection);
-			vi.spyOn(console, 'error').mockImplementation(() => {});
 
-			const result = await runLoad(fetch as never);
-
-			expect(result.metadata.title).toBe('Error Loading Video');
-			expect(result.error).toMatchObject({
-				errorCode: 'API_UNREACHABLE',
-				title: "Can't reach the server",
-				retryable: true
+			await expect(runLoad(fetch as never)).rejects.toMatchObject({
+				status: 502,
+				body: { errorCode: 'API_UNREACHABLE' }
 			});
+		});
+
+		it("leaves the API's detail out outside dev builds", async () => {
+			const fetch = createRouteFetch({
+				details: () => apiErrorResponse(502, 'UPSTREAM_CHANGED', 'ParsingException: …')
+			});
+
+			const thrown: unknown = await runLoad(fetch).catch((e: unknown) => e);
+
+			expect(thrown).toHaveProperty('body.errorCode', 'UPSTREAM_CHANGED');
+			expect(thrown).not.toHaveProperty('body.detail');
 		});
 	});
 });

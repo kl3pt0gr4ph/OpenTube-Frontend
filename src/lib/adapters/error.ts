@@ -28,6 +28,12 @@ const unavailable = (title: string, message: string): ErrorCopy => ({
 	retryable: false
 });
 
+const invalidLink = (subject: ErrorSubject): ErrorCopy =>
+	unavailable(
+		`Invalid ${subject} link`,
+		`This ${subject} ID isn't valid. Check the link and try again.`
+	);
+
 const COPY: Partial<Record<KnownErrorCode, (subject: ErrorSubject) => ErrorCopy>> = {
 	CONTENT_UNAVAILABLE: (subject) =>
 		unavailable(
@@ -55,6 +61,9 @@ const COPY: Partial<Record<KnownErrorCode, (subject: ErrorSubject) => ErrorCopy>
 			'Account terminated',
 			`The YouTube account behind this ${subject} has been terminated.`
 		),
+	NOT_FOUND: () => unavailable('Page not found', "There's nothing at this address."),
+	VALIDATION_ERROR: (subject) => invalidLink(subject),
+	MISSING_PARAMETER: (subject) => invalidLink(subject),
 	NO_STREAMS_AVAILABLE: () => ({
 		variant: 'warning',
 		title: 'No playable streams',
@@ -93,9 +102,34 @@ const COPY: Partial<Record<KnownErrorCode, (subject: ErrorSubject) => ErrorCopy>
  * code without its own copy, gets the generic card, so a code the backend adds
  * later still renders.
  */
-export function adaptError(error: unknown, subject: ErrorSubject = 'content'): ErrorConfig {
-	const errorCode: ApiErrorCode = error instanceof ApiError ? error.errorCode : 'UNKNOWN_ERROR';
+export function adaptErrorCode(
+	errorCode: ApiErrorCode,
+	subject: ErrorSubject = 'content'
+): ErrorConfig {
 	const copyFor = Object.hasOwn(COPY, errorCode) ? COPY[errorCode as KnownErrorCode] : undefined;
 
 	return { errorCode, ...(copyFor?.(subject) ?? GENERIC_ERROR) };
+}
+
+/**
+ * adaptErrorCode for a caught error. Anything that isn't an ApiError get the
+ * generic card as UNKNOWN_ERROR
+ */
+
+export function adaptError(error: unknown, subject: ErrorSubject = 'content'): ErrorConfig {
+	return adaptErrorCode(error instanceof ApiError ? error.errorCode : 'UNKNOWN_ERROR', subject);
+}
+
+const ROUTE_SUBJECTS: ReadonlyMap<string, ErrorSubject> = new Map<string, ErrorSubject>([
+	['/video/[id]', 'video'],
+	['/channel/[channelId]', 'channel']
+]);
+
+/**
+ * The subject to word an error page for, from SvelteKit's route ID. The ID is
+ * null when no route matched.
+ */
+export function errorSubjectForRoute(routeId: string | null): ErrorSubject {
+	if (routeId === null) return 'content';
+	return ROUTE_SUBJECTS.get(routeId) ?? 'content';
 }

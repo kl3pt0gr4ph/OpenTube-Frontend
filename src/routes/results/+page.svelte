@@ -19,7 +19,6 @@
 
 	let results = $derived(data.results);
 	let query = $derived(data.query);
-	let error = $derived(data.error);
 	let sortFilter = $derived(data.sortFilter ?? 'asc');
 
 	let items = $state<SearchResultConfig[]>([]);
@@ -66,12 +65,8 @@
 		</h1>
 	{/if}
 
-	<!-- Error State -->
-	{#if error}
-		<ErrorCard variant={error.variant} title={error.title} message={error.message} />
-
-		<!-- Empty Query State -->
-	{:else if !query}
+	<!-- Empty Query State -->
+	{#if !query}
 		<ErrorCard
 			variant="empty"
 			title="No Search Query"

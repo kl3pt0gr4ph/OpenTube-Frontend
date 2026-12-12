@@ -17,10 +17,6 @@ vi.mock('#lib/components/channel/ChannelPlaylists.svelte', () => ({
 	default: vi.fn(() => null)
 }));
 
-vi.mock('#lib/components/ErrorCard.svelte', () => ({
-	default: vi.fn(() => null)
-}));
-
 vi.mock('#lib/api/channel.ts', () => ({
 	getChannelTab: vi.fn(),
 	getChannelTabNextPage: vi.fn()
@@ -28,10 +24,8 @@ vi.mock('#lib/api/channel.ts', () => ({
 
 import { getChannelTab } from '#lib/api/channel.ts';
 import { ApiError } from '#lib/api/errors.ts';
-import type { ErrorConfig } from '#lib/adapters/error.ts';
 import ChannelVideos from '#lib/components/channel/ChannelVideos.svelte';
 import ChannelPlaylists from '#lib/components/channel/ChannelPlaylists.svelte';
-import ErrorCard from '#lib/components/ErrorCard.svelte';
 import type { ChannelConfig, ChannelVideoPage } from '#lib/adapters/channel.ts';
 import type { ChannelPageData } from './+page';
 
@@ -39,40 +33,16 @@ const mockChannel = channelDetailsFixture as ChannelConfig;
 const videoPage = channelVideosFixture as ChannelVideoPage;
 const mockVideos = videoPage.items;
 
-const errorChannel: ChannelConfig = {
-	id: '',
-	name: '',
-	handle: '',
-	avatarUrl: null,
-	bannerUrl: null,
-	description: null,
-	subscriberCount: '0',
-	videoCount: 0,
-	verified: false
-};
-
-const privateChannel: ErrorConfig = {
-	errorCode: 'CONTENT_PRIVATE',
-	variant: 'info',
-	title: 'Private channel',
-	message: 'This channel is private.',
-	retryable: false
-};
-
 const createPageData = (overrides: Partial<ChannelPageData> = {}): ChannelPageData => ({
 	channel: mockChannel,
 	tabs: ['videos', 'playlists'],
 	videos: mockVideos,
 	nextPage: videoPage.nextPage,
-	error: undefined,
 	...overrides
 });
 
-const reloadMock = vi.fn();
-
 beforeEach(() => {
 	vi.clearAllMocks();
-	vi.stubGlobal('location', { ...window.location, reload: reloadMock });
 });
 
 afterEach(() => {
@@ -86,8 +56,6 @@ describe('+page.svelte - Channel', () => {
 
 		expect(container.querySelector('.w-full.bg-primary.min-h-screen')).toBeTruthy();
 		expect(screen.getByTestId('channel-details-stub')).toBeTruthy();
-		expect(container.querySelector('.flex.min-h-screen.items-center')).toBeNull();
-		expect(vi.mocked(ErrorCard)).not.toHaveBeenCalled();
 	});
 
 	it('should pass the adapted videos through the videos snippet to ChannelVideos', () => {
@@ -138,41 +106,10 @@ describe('+page.svelte - Channel', () => {
 		expect(vi.mocked(ChannelPlaylists)).not.toHaveBeenCalled();
 	});
 
-	it('should render the full-page error card when error is set', () => {
-		const data = createPageData({ channel: errorChannel, error: privateChannel });
-
-		const { container } = render(Page, { props: { data } });
-
-		expect(
-			container.querySelector('.flex.min-h-screen.items-center.justify-center.px-4')
-		).toBeTruthy();
-		expect(screen.queryByTestId('channel-details-stub')).toBeNull();
-		expect(vi.mocked(ErrorCard)).toHaveBeenCalledWith(
-			expect.anything(),
-			expect.objectContaining({
-				message: 'This channel is private.',
-				title: 'Private channel',
-				variant: 'info',
-				showRetry: false,
-				onRetry: expect.any(Function)
-			})
-		);
-	});
-
-	it('should reload the page when the ErrorCard retry callback is invoked', () => {
-		const data = createPageData({ channel: errorChannel, error: privateChannel });
-		render(Page, { props: { data } });
-
-		const errorCardProps = vi.mocked(ErrorCard).mock.calls[0][1] as { onRetry: () => void };
-		errorCardProps.onRetry();
-
-		expect(reloadMock).toHaveBeenCalledTimes(1);
-	});
-
 	it.each([
 		['data is entirely empty', {}, []],
-		['data.channel is undefined', { videos: mockVideos, error: undefined }, mockVideos],
-		['data.videos is undefined', { channel: mockChannel, error: undefined }, []]
+		['data.channel is undefined', { videos: mockVideos }, mockVideos],
+		['data.videos is undefined', { channel: mockChannel }, []]
 	])(
 		'should render the normal branch via $derived defaults when %s',
 		(_label, data, expectedVideos) => {

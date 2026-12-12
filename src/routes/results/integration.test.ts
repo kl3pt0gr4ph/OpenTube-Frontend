@@ -3,7 +3,6 @@ import { load } from './+page';
 import searchResponseFixture from '../../tests/fixtures/api/searchApiResponse.json';
 import type { NextPage } from '#lib/api/types.ts';
 import type { SearchResultConfig, VideoSearchResultConfig } from '#lib/adapters/search.ts';
-import { GENERIC_ERROR, type ErrorConfig } from '#lib/adapters/error.ts';
 
 interface LoadResponse {
 	results: {
@@ -13,7 +12,6 @@ interface LoadResponse {
 	};
 	query: string;
 	sortFilter: string;
-	error: ErrorConfig | null;
 }
 
 const okFetch = () =>
@@ -52,7 +50,6 @@ describe('results load function integration', () => {
 
 		expect(search.query).toBe('murder drones');
 		expect(search.sortFilter).toBe('desc');
-		expect(search.error).toBeNull();
 	});
 
 	it.each([
@@ -80,54 +77,45 @@ describe('results load function integration', () => {
 			expect(fetch).not.toHaveBeenCalled();
 			expect(search).toEqual({
 				results: { items: [], nextPage: null, hasNextPage: false },
-				query: '',
-				error: null
+				query: ''
 			});
 		});
 	});
 
 	describe('error handling', () => {
-		it('maps the errorCode to its error card', async () => {
+		it('throws an API error to the error page', async () => {
 			const fetch = vi.fn(
 				async () =>
 					new Response(JSON.stringify({ errorCode: 'UPSTREAM_BLOCKED', message: 'Blocked.' }), {
 						status: 503
 					})
 			);
-			vi.spyOn(console, 'error').mockImplementation(() => {});
 
-			const search = await runLoad(fetch, '?query=error%20test&sort=asc');
-
-			expect(search.results).toEqual({ items: [], nextPage: null, hasNextPage: false });
-			expect(search.query).toBe('error test');
-			expect(search.sortFilter).toBe('asc');
-			expect(search.error).toMatchObject({
-				errorCode: 'UPSTREAM_BLOCKED',
-				title: 'YouTube is blocking this server'
+			await expect(runLoad(fetch, '?query=error%20test&sort=asc')).rejects.toMatchObject({
+				status: 503,
+				body: { status: 503, errorCode: 'UPSTREAM_BLOCKED', message: 'Blocked.' }
 			});
 		});
 
-		it('gives the generic card for an error response without an errorCode', async () => {
+		it('throws an error response without an errorCode as UNKNOWN_ERROR', async () => {
 			const fetch = vi.fn().mockResolvedValue({ ok: false, status: 404, statusText: 'Not Found' });
-			vi.spyOn(console, 'error').mockImplementation(() => {});
 
-			const search = await runLoad(fetch, '?query=error%20test');
-
-			expect(search.error).toEqual({ errorCode: 'UNKNOWN_ERROR', ...GENERIC_ERROR });
+			await expect(runLoad(fetch, '?query=error%20test')).rejects.toMatchObject({
+				status: 404,
+				body: { errorCode: 'UNKNOWN_ERROR' }
+			});
 		});
 
 		it.each([
 			['an Error', new Error('Failed to fetch')],
 			['a non-Error value', 'Something went wrong']
-		])('reports the API as unreachable when fetch rejects with %s', async (_label, rejection) => {
+		])('throws API_UNREACHABLE as a 502 when fetch rejects with %s', async (_label, rejection) => {
 			const fetch = vi.fn().mockRejectedValue(rejection);
-			vi.spyOn(console, 'error').mockImplementation(() => {});
 
-			const search = await runLoad(fetch, '?query=network%20error');
-
-			expect(search.results).toEqual({ items: [], nextPage: null, hasNextPage: false });
-			expect(search.query).toBe('network error');
-			expect(search.error).toMatchObject({ errorCode: 'API_UNREACHABLE' });
+			await expect(runLoad(fetch, '?query=network%20error')).rejects.toMatchObject({
+				status: 502,
+				body: { errorCode: 'API_UNREACHABLE' }
+			});
 		});
 	});
 });

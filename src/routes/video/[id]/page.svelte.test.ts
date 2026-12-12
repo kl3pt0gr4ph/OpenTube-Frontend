@@ -160,43 +160,15 @@ describe('+page.svelte', () => {
 		Element.prototype.scrollIntoView = vi.fn();
 	});
 
-	describe('Error handling', () => {
-		it('should show error card and hide video detail/listings on error', () => {
-			const errorData = {
-				playerConfig: {
-					manifestUrl: '',
-					duration: 0,
-					poster: ''
-				},
-				metadata: mockMetadata,
-				relatedItems: mockRelatedItems,
-				error: {
-					errorCode: 'UPSTREAM_BLOCKED',
-					variant: 'warning' as const,
-					title: 'YouTube is blocking this server',
-					message: 'Try again in a few minutes.',
-					retryable: true
+	describe('Missing manifest', () => {
+		it('shows the No Streams card instead of the player and listings', () => {
+			render(PageComponent, {
+				data: {
+					playerConfig: { manifestUrl: '', duration: 0, poster: '' },
+					metadata: mockMetadata,
+					relatedItems: mockRelatedItems
 				}
-			};
-			const { unmount } = render(PageComponent, { data: errorData });
-
-			expect(screen.getByText('YouTube is blocking this server')).toBeInTheDocument();
-			expect(screen.getByText('Try again in a few minutes.')).toBeInTheDocument();
-			expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
-			expect(screen.queryByText('First Related Video')).not.toBeInTheDocument();
-
-			unmount();
-
-			const noStreamsData = {
-				playerConfig: {
-					manifestUrl: '',
-					duration: 0,
-					poster: ''
-				},
-				metadata: mockMetadata,
-				relatedItems: mockRelatedItems
-			};
-			render(PageComponent, { data: noStreamsData });
+			});
 
 			expect(screen.getByText('No Streams Available')).toBeInTheDocument();
 			expect(
@@ -204,31 +176,13 @@ describe('+page.svelte', () => {
 					'Unable to load DASH manifest for this video. The video may be unavailable or restricted.'
 				)
 			).toBeInTheDocument();
-		});
-
-		it('should only offer a retry when the error says one could help', () => {
-			render(PageComponent, {
-				data: {
-					playerConfig: { manifestUrl: '', duration: 0, poster: '' },
-					metadata: mockMetadata,
-					relatedItems: [],
-					error: {
-						errorCode: 'CONTENT_PRIVATE',
-						variant: 'info' as const,
-						title: 'Private video',
-						message: 'This video is private.',
-						retryable: false
-					}
-				}
-			});
-
-			expect(screen.getByText('Private video')).toBeInTheDocument();
-			expect(screen.queryByRole('button', { name: /retry/i })).not.toBeInTheDocument();
+			expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument();
+			expect(screen.queryByText('First Related Video')).not.toBeInTheDocument();
 		});
 	});
 
 	describe('Conditional rendering logic', () => {
-		it('should render full success composition and suppress it on error', async () => {
+		it('should render full success composition, and suppress it without a manifest', async () => {
 			const data = {
 				playerConfig: mockPlayerConfig,
 				metadata: mockMetadata,
@@ -253,23 +207,13 @@ describe('+page.svelte', () => {
 
 			unmount();
 
-			const errorData = {
-				playerConfig: {
-					manifestUrl: '',
-					duration: 0,
-					poster: ''
-				},
-				metadata: mockMetadata,
-				relatedItems: [],
-				error: {
-					errorCode: 'UNKNOWN_ERROR',
-					variant: 'error' as const,
-					title: 'Something went wrong',
-					message: 'An unexpected error occurred. Try again later.',
-					retryable: true
+			render(PageComponent, {
+				data: {
+					playerConfig: { manifestUrl: '', duration: 0, poster: '' },
+					metadata: mockMetadata,
+					relatedItems: []
 				}
-			};
-			render(PageComponent, { data: errorData });
+			});
 			expect(screen.queryByText(mockMetadata.title)).not.toBeInTheDocument();
 		});
 	});

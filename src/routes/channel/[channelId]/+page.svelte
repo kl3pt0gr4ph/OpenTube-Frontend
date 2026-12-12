@@ -1,7 +1,6 @@
 <script lang="ts">
 	import type { PageData } from './$types';
 	import ChannelDetails from '#lib/components/channel/ChannelDetails.svelte';
-	import ErrorCard from '#lib/components/ErrorCard.svelte';
 	import Loading from '#lib/components/Loading.svelte';
 	import type { ChannelTab } from '#lib/components/channel/ChannelDetails.svelte';
 	import ChannelVideos from '#lib/components/channel/ChannelVideos.svelte';
@@ -44,7 +43,6 @@
 		}
 	);
 
-	let error = $derived(data.error ?? null);
 	let tabs = $derived<ChannelTab[]>(data.tabs?.length ? data.tabs : ['videos']);
 	let activeTab = $derived(tabs[0]);
 
@@ -129,60 +127,47 @@
 </script>
 
 <div class="bg-primary min-h-screen w-full">
-	{#if error}
-		<!-- The loader only sets error when the channel itself couldn't be loaded -->
-		<div class="flex min-h-screen items-center justify-center px-4">
-			<ErrorCard
-				variant={error.variant}
-				title={error.title}
-				message={error.message}
-				showRetry={error.retryable}
-				onRetry={() => window.location.reload()}
-			/>
-		</div>
-	{:else}
-		<ChannelDetails {channel} {tabs} bind:activeTab>
-			{#snippet tabContent(tab: ChannelTab)}
-				{@const current = tabStates[tab]}
+	<ChannelDetails {channel} {tabs} bind:activeTab>
+		{#snippet tabContent(tab: ChannelTab)}
+			{@const current = tabStates[tab]}
 
-				{#if !current || current.status === 'loading'}
-					<Loading label={`Loading ${tab}…`} />
-				{:else if current.status === 'error'}
-					<div class="px-4 py-12 text-center">
-						<p class="mb-3 text-sm text-red-500">{current.error}</p>
-						<button
-							type="button"
-							class="btn-primary rounded px-4 py-2 text-sm"
-							onclick={() => loadTab(tab)}
-						>
-							Try again
-						</button>
-					</div>
+			{#if !current || current.status === 'loading'}
+				<Loading label={`Loading ${tab}…`} />
+			{:else if current.status === 'error'}
+				<div class="px-4 py-12 text-center">
+					<p class="mb-3 text-sm text-red-500">{current.error}</p>
+					<button
+						type="button"
+						class="btn-primary rounded px-4 py-2 text-sm"
+						onclick={() => loadTab(tab)}
+					>
+						Try again
+					</button>
+				</div>
+			{:else}
+				{#if tab === 'playlists' || tab === 'albums'}
+					<ChannelPlaylists playlists={current.items.filter(isPlaylist)} {tab} />
 				{:else}
-					{#if tab === 'playlists' || tab === 'albums'}
-						<ChannelPlaylists playlists={current.items.filter(isPlaylist)} {tab} />
-					{:else}
-						<ChannelVideos videos={current.items.filter(isVideo)} {tab} />
+					<ChannelVideos videos={current.items.filter(isVideo)} {tab} />
+				{/if}
+
+				<div class="mt-8 px-4 pb-8 text-center">
+					{#if current.error}
+						<p class="mb-3 text-sm text-red-500">{current.error}</p>
 					{/if}
 
-					<div class="mt-8 px-4 pb-8 text-center">
-						{#if current.error}
-							<p class="mb-3 text-sm text-red-500">{current.error}</p>
-						{/if}
-
-						{#if current.nextPage && current.items.length > 0}
-							<button
-								type="button"
-								class="btn-primary rounded px-4 py-2 text-sm disabled:opacity-50"
-								onclick={() => loadMore(tab)}
-								disabled={current.loadingMore}
-							>
-								{current.loadingMore ? 'Loading…' : 'Load more'}
-							</button>
-						{/if}
-					</div>
-				{/if}
-			{/snippet}
-		</ChannelDetails>
-	{/if}
+					{#if current.nextPage && current.items.length > 0}
+						<button
+							type="button"
+							class="btn-primary rounded px-4 py-2 text-sm disabled:opacity-50"
+							onclick={() => loadMore(tab)}
+							disabled={current.loadingMore}
+						>
+							{current.loadingMore ? 'Loading…' : 'Load more'}
+						</button>
+					{/if}
+				</div>
+			{/if}
+		{/snippet}
+	</ChannelDetails>
 </div>

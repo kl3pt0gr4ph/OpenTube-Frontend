@@ -1,10 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, within } from '@testing-library/svelte';
+import { render, screen } from '@testing-library/svelte';
 import Page from './+page.svelte';
 import type { PageData } from './$types';
 import searchAdaptedFixtureRaw from '../../tests/fixtures/adapters/searchAdaptedResponse.json';
 import type { SearchResultsPage } from '#lib/adapters/search.js';
-import type { ErrorConfig } from '#lib/adapters/error.ts';
 
 type Results = PageData['results'];
 const searchAdaptedFixture = searchAdaptedFixtureRaw as SearchResultsPage;
@@ -15,14 +14,6 @@ describe('+page.svelte - Search Results', () => {
 
 	const streamResults = [pilotResult, absoluteEndResult];
 	const allResults = searchAdaptedFixture.items;
-
-	const blocked: ErrorConfig = {
-		errorCode: 'UPSTREAM_BLOCKED',
-		variant: 'error',
-		title: 'YouTube is blocking this server',
-		message: 'Try again in a few minutes.',
-		retryable: true
-	};
 
 	const emptyResults: SearchResultsPage = { items: [], nextPage: null, hasNextPage: false };
 
@@ -36,7 +27,6 @@ describe('+page.svelte - Search Results', () => {
 		results: withItems(allResults),
 		query: 'test query',
 		sortFilter: 'relevance',
-		error: null,
 		...overrides
 	});
 
@@ -73,22 +63,6 @@ describe('+page.svelte - Search Results', () => {
 
 			expect(screen.getByText(new RegExp(`Search Results for "${query}"`))).toBeTruthy();
 		});
-	});
-
-	it('should show the error card, hide results, and still show the query header on error', () => {
-		const data = createMockPageData({
-			error: blocked,
-			query: 'test query',
-			results: withItems(allResults)
-		});
-		const { container } = render(Page, { props: { data } });
-
-		const alert = screen.getByRole('alert');
-		expect(within(alert).getByText('YouTube is blocking this server')).toBeTruthy();
-		expect(within(alert).getByText('Try again in a few minutes.')).toBeTruthy();
-
-		expect(screen.getByText(/Search Results for "test query"/)).toBeTruthy();
-		expect(container.querySelector('.space-y-4')).toBeNull();
 	});
 
 	it('should show the empty-query prompt and hide results when query is empty', () => {
@@ -160,12 +134,6 @@ describe('+page.svelte - Search Results', () => {
 	});
 
 	it.each([
-		{
-			name: 'error over results',
-			data: { error: blocked, results: withItems(allResults) },
-			expectText: 'Try again in a few minutes.',
-			notText: 'Showing 3 results'
-		},
 		{
 			name: 'empty-query prompt over no-results message',
 			data: { query: '', results: withItems([]) },
