@@ -73,18 +73,40 @@ describe('landing page load function integration', () => {
 		expect(sections[0].videos).toHaveLength(9);
 	});
 
-	it('returns no sections when every kiosk is unavailable', async () => {
-		vi.spyOn(console, 'error').mockImplementation(() => {});
-		const fetch = vi.fn().mockResolvedValue(failedResponse());
+	it('throws to the error page when every kiosk fails', async () => {
+		const fetch = vi.fn().mockImplementation(
+			async () =>
+				new Response(JSON.stringify({ errorCode: 'UPSTREAM_BLOCKED', message: 'Blocked.' }), {
+					status: 503
+				})
+		);
 
-		const { sections } = await runLoad(fetch);
-
-		expect(sections).toEqual([]);
+		await expect(runLoad(fetch)).rejects.toMatchObject({
+			status: 503,
+			body: { errorCode: 'UPSTREAM_BLOCKED' }
+		});
 	});
 
-	it('survives a network-level rejection', async () => {
-		vi.spyOn(console, 'error').mockImplementation(() => {});
+	it('throws API_UNREACHABLE as a 502 when the API cannot be reached', async () => {
 		const fetch = vi.fn().mockRejectedValue(new Error('Failed to fetch'));
+
+		await expect(runLoad(fetch)).rejects.toMatchObject({
+			status: 502,
+			body: { errorCode: 'API_UNREACHABLE' }
+		});
+	});
+
+	it('returns no sections when every kiosk answers with nothing to show', async () => {
+		const fetch = kioskFetch(
+			Object.fromEntries(
+				[
+					'trending_gaming',
+					'trending_movies_and_shows',
+					'trending_podcasts_episodes',
+					'trending_music'
+				].map((id) => [id, okResponse({ ...kioskResponseFixture, items: [] })])
+			)
+		);
 
 		const { sections } = await runLoad(fetch);
 
