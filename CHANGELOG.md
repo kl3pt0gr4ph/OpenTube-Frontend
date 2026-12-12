@@ -6,6 +6,8 @@ The format is based on [keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-12
+
 ### Added
 
 - The channel page's Playlists tab lists the channel's playlists, with "Load more" pagination, replacing the "coming soon" placeholder. ([#120])
@@ -168,7 +170,8 @@ The format is based on [keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Navigating between videos reloads the player in place instead of rebuilding it.
 - Fixed a teardown race condition that could produce intermittent errors when navigating away from a video.
 
-[Unreleased]: https://github.com/kl3pt0gr4ph/OpenTube-Frontend/compare/v0.6.3...HEAD
+[Unreleased]: https://github.com/kl3pt0gr4ph/OpenTube-Frontend/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/kl3pt0gr4ph/OpenTube-Frontend/compare/v0.6.3...v0.7.0
 [0.6.3]: https://github.com/kl3pt0gr4ph/OpenTube-Frontend/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/kl3pt0gr4ph/OpenTube-Frontend/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/kl3pt0gr4ph/OpenTube-Frontend/compare/v0.6.0...v0.6.1
