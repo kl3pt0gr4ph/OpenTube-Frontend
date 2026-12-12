@@ -18,6 +18,7 @@ The format is based on [keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Live and upcoming streams on the Livestreams tab are listed but can't be opened, because live playback needs HLS, which isn't supported yet. Finished streams play as normal. ([#120])
 - When a video, channel or search fails to load, the page says why, using the API's `errorCode`: private, age-restricted, members-only, not available in the server's country, removed, YouTube blocking the server, or the API being unreachable. Any other code, including codes the API adds later, shows a generic error. ([#127])
 - The Retry button only appears when trying again could help, so it's no longer offered for a private or removed video. ([#127])
+- Failed video, channel and search loads render a shared error page with the matching HTTP status instead of 200. ([#140])
 
 ### Fixed
 
@@ -27,6 +28,7 @@ The format is based on [keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 [#120]: https://github.com/kl3pt0gr4ph/OpenTube-Frontend/pull/120
 [#127]: https://github.com/kl3pt0gr4ph/OpenTube-Frontend/pull/127
 [#133]: https://github.com/kl3pt0gr4ph/OpenTube-Frontend/pull/133
+[#140]: https://github.com/kl3pt0gr4ph/OpenTube-Frontend/pull/140
 
 ## [0.6.3] - 2026-11-13
 

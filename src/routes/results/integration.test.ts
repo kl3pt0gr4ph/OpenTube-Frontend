@@ -77,7 +77,7 @@ describe('results load function integration', () => {
 			expect(fetch).not.toHaveBeenCalled();
 			expect(search).toEqual({
 				results: { items: [], nextPage: null, hasNextPage: false },
-				query: '',
+				query: ''
 			});
 		});
 	});
