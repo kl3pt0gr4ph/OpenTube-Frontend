@@ -2,7 +2,7 @@ import { render, screen, fireEvent } from '@testing-library/svelte';
 import { describe, it, expect, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import VideoPlayerError from './VideoPlayerError.svelte';
-import type { ShakaErrorDetail } from './VideoPlayerError.svelte';
+import type { ShakaErrorDetail } from '#lib/player/error.ts';
 
 const buildError = (overrides: Partial<ShakaErrorDetail> = {}): ShakaErrorDetail => ({
 	category: 1,
@@ -48,6 +48,26 @@ describe('VideoPlayerError', () => {
 			expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Playback Error');
 			expect(screen.getByText('UNKNOWN/7', { exact: false })).toBeInTheDocument();
 		});
+	});
+
+	describe('stream refused by YouTube', () => {
+		it('says YouTube refused the stream when googlevideo answered 403', () => {
+			renderError({ code: 1001, severity: 1, upstreamStatus: 403 });
+
+			expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(
+				'YouTube Blocked This Stream'
+			);
+			expect(screen.getByText(/HTTP 403/)).toBeInTheDocument();
+			expect(screen.queryByText(/check your connection/i)).not.toBeInTheDocument();
+		});
+
+		it.each([undefined, 404, 503])(
+			'keeps the network message for upstream status %s',
+			(upstreamStatus) => {
+				renderError({ code: 1001, upstreamStatus });
+				expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Network Error');
+			}
+		);
 	});
 
 	describe('unsupported content', () => {

@@ -132,6 +132,7 @@ import type { ShakaErrorEvent, ShakaUIConfiguration } from '#lib/player/shaka.js
 describe('VideoPlayer.svelte', () => {
 	let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
 	let consoleLogSpy: ReturnType<typeof vi.spyOn>;
+	let pauseSpy: ReturnType<typeof vi.spyOn>;
 
 	const mockConfig: VideoPlayerConfig = {
 		manifestUrl: 'blob:http://localhost:5173/test-manifest',
@@ -201,6 +202,7 @@ describe('VideoPlayer.svelte', () => {
 
 		consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 		consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+		pauseSpy = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
 
 		// Reset to success state
 		MockShakaPlayer.isBrowserSupported.mockClear();
@@ -221,6 +223,7 @@ describe('VideoPlayer.svelte', () => {
 	afterEach(() => {
 		consoleErrorSpy.mockRestore();
 		consoleLogSpy.mockRestore();
+		pauseSpy.mockRestore();
 	});
 
 	// Tests
@@ -565,6 +568,36 @@ describe('VideoPlayer.svelte', () => {
 			onShakaError({ detail: { category: 1, code: 1002, severity: 2 } });
 
 			await waitForErrorOverlay(container);
+		});
+
+		it('pauses at once and hides the controls, even for an error Shaka is recovering from', async () => {
+			const { container } = await renderAndWaitForInit();
+			const fakeControls = document.createElement('div');
+			fakeControls.className = 'shaka-controls-container';
+			container.querySelector('.video-container')!.appendChild(fakeControls);
+
+			getErrorListener()({
+				detail: { category: 1, code: 1001, severity: 1, handled: true, data: [] }
+			});
+
+			expect(pauseSpy).toHaveBeenCalledTimes(1);
+			expect(fakeControls.style.visibility).toBe('hidden');
+			await waitForErrorOverlay(container);
+		});
+
+		it('says YouTube blocked the stream when the proxy relays a 403 from googlevideo', async () => {
+			const { findByText } = await renderAndWaitForInit();
+
+			getErrorListener()({
+				detail: {
+					category: 1,
+					code: 1001,
+					severity: 1,
+					data: ['', 403, 'Upstream responded 403', { 'x-upstream-status': '403' }, 1, '']
+				}
+			});
+
+			expect(await findByText('YouTube Blocked This Stream')).toBeInTheDocument();
 		});
 
 		it('ignores error events without a detail payload', async () => {
