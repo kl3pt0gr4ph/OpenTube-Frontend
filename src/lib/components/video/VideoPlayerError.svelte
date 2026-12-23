@@ -40,11 +40,21 @@
 
 	let { error, onRetry, retrying = false }: Props = $props();
 
-	function getMessage(category: number, code: number): { title: string; body: string } {
+	function getMessage({ category, code, upstreamStatus }: ShakaErrorDetail): {
+		title: string;
+		body: string;
+	} {
 		if (UNSUPPORTED_CONTENT_CODES.has(code)) {
 			return {
 				title: 'Format Not Supported',
 				body: "This browser can't play any of the formats available for this video. Try a different browser."
+			};
+		}
+
+		if (upstreamStatus === 403) {
+			return {
+				title: 'YouTube Blocked This Stream',
+				body: "YouTube refused to send the rest of this video to the server (HTTP 403). It isn't a problem with your connection, and trying again may not help."
 			};
 		}
 
@@ -82,7 +92,7 @@
 		}
 	}
 
-	let { title, body } = $derived(getMessage(error.category, error.code));
+	let { title, body } = $derived(getMessage(error));
 	let canRetry = $derived(!UNSUPPORTED_CONTENT_CODES.has(error.code));
 	let categoryName = $derived(CATEGORY[error.category] ?? 'UNKNOWN');
 	let iconVariant = $derived(getIconVariant(error.code, error.severity));

@@ -50,6 +50,26 @@ describe('VideoPlayerError', () => {
 		});
 	});
 
+	describe('stream refused by YouTube', () => {
+		it('says YouTube refused the stream when googlevideo answered 403', () => {
+			renderError({ code: 1001, severity: 1, upstreamStatus: 403 });
+
+			expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(
+				'YouTube Blocked This Stream'
+			);
+			expect(screen.getByText(/HTTP 403/)).toBeInTheDocument();
+			expect(screen.queryByText(/check your connection/i)).not.toBeInTheDocument();
+		});
+
+		it.each([undefined, 404, 503])(
+			'keeps the network message for upstream status %s',
+			(upstreamStatus) => {
+				renderError({ code: 1001, upstreamStatus });
+				expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent('Network Error');
+			}
+		);
+	});
+
 	describe('unsupported content', () => {
 		it.each([
 			[4032, 'CONTENT_UNSUPPORTED_BY_BROWSER'],

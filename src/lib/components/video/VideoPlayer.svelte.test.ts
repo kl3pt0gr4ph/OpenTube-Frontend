@@ -585,6 +585,21 @@ describe('VideoPlayer.svelte', () => {
 			await waitForErrorOverlay(container);
 		});
 
+		it('says YouTube blocked the stream when the proxy relays a 403 from googlevideo', async () => {
+			const { findByText } = await renderAndWaitForInit();
+
+			getErrorListener()({
+				detail: {
+					category: 1,
+					code: 1001,
+					severity: 1,
+					data: ['', 403, 'Upstream responded 403', { 'x-upstream-status': '403' }, 1, '']
+				}
+			});
+
+			expect(await findByText('YouTube Blocked This Stream')).toBeInTheDocument();
+		});
+
 		it('ignores error events without a detail payload', async () => {
 			const { container } = await renderAndWaitForInit();
 			const onShakaError = getErrorListener();
