@@ -131,7 +131,9 @@
 			detail
 		);
 
+		videoElement?.pause();
 		playerError = error;
+		setShakaControlsVisible(false);
 	}
 
 	function handleVariantChanged(event: Event) {

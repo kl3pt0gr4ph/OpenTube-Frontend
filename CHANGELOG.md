@@ -6,6 +6,10 @@ The format is based on [keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- The video pauses as soon as the player shows an error, instead of playing on behind it until the buffer runs out.
+
 ## [0.7.0] - 2026-12-12
 
 ### Added
