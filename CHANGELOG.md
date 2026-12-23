@@ -8,8 +8,10 @@ The format is based on [keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
-- The video pauses as soon as the player shows an error, instead of playing on behind it until the buffer runs out.
-- When YouTube refuses a stream with a 403, the player's error says so instead of blaming the viewer's connection.
+- The video pauses as soon as the player shows an error, instead of playing on behind it until the buffer runs out. ([#143])
+- When YouTube refuses a stream with a 403, the player's error says so instead of blaming the viewer's connection. ([#143])
+
+[#143]: https://github.com/kl3pt0gr4ph/OpenTube-Frontend/pull/143
 
 ## [0.7.0] - 2026-12-12
 
