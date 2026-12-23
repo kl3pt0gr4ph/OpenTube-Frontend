@@ -3,6 +3,7 @@
 	import warningIcon from '#lib/assets/icons/warning.svg?raw';
 	import errorIcon from '#lib/assets/icons/error.svg?raw';
 	import refreshIcon from '#lib/assets/icons/refresh.svg?raw';
+	import type { ShakaErrorDetail } from '#lib/player/error.ts';
 
 	type IconVariant = 'info' | 'warning' | 'error';
 
@@ -25,12 +26,6 @@
 		warning: warningIcon,
 		error: errorIcon
 	};
-
-	export interface ShakaErrorDetail {
-		category: number;
-		code: number;
-		severity: number;
-	}
 
 	function getIconVariant(code: number, severity: number): IconVariant {
 		if (UNSUPPORTED_CONTENT_CODES.has(code)) return 'info';

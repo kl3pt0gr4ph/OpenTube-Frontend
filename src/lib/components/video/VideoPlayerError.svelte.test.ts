@@ -2,7 +2,7 @@ import { render, screen, fireEvent } from '@testing-library/svelte';
 import { describe, it, expect, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import VideoPlayerError from './VideoPlayerError.svelte';
-import type { ShakaErrorDetail } from './VideoPlayerError.svelte';
+import type { ShakaErrorDetail } from '#lib/player/error.ts';
 
 const buildError = (overrides: Partial<ShakaErrorDetail> = {}): ShakaErrorDetail => ({
 	category: 1,

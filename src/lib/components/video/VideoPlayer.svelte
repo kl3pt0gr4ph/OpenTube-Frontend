@@ -2,9 +2,7 @@
 	import { onMount, onDestroy, tick } from 'svelte';
 	import { browser } from '$app/env';
 	import { PUBLIC_PROXY_URL } from '$app/env/public';
-	import VideoPlayerError, {
-		type ShakaErrorDetail
-	} from '#lib/components/video/VideoPlayerError.svelte';
+	import VideoPlayerError from '#lib/components/video/VideoPlayerError.svelte';
 	import type { VideoPlayerConfig } from '#lib/adapters/player.ts';
 	import type {
 		ShakaPlayerInstance,
@@ -20,6 +18,7 @@
 		type PlayerPreferences
 	} from '#lib/player/preferences.ts';
 	import { buildPlayerConfig } from '#lib/player/config.ts';
+	import { toShakaErrorDetail, type ShakaErrorDetail } from '#lib/player/error.ts';
 	import { toProxyUrl } from '#lib/player/proxy.ts';
 
 	let { config }: { config: VideoPlayerConfig } = $props();
@@ -103,16 +102,7 @@
 			setShakaControlsVisible(true);
 		} catch (err) {
 			console.error('Error loading video player manifest:', err);
-			const shakaErr = err as { category?: unknown; code?: number; severity?: number };
-			if (typeof shakaErr?.category === 'number') {
-				playerError = {
-					category: shakaErr.category,
-					code: shakaErr.code ?? 0,
-					severity: shakaErr.severity ?? 2
-				};
-			} else {
-				playerError = { category: 4, code: 0, severity: 2 };
-			}
+			playerError = toShakaErrorDetail(err) ?? { category: 4, code: 0, severity: 2 };
 			await tick();
 			setShakaControlsVisible(false);
 		} finally {
@@ -133,14 +123,15 @@
 		const detail = (event as CustomEvent)?.detail;
 		if (!detail) return;
 
-		const { category, code, severity } = detail;
+		const error = toShakaErrorDetail(detail);
+		if (!error) return;
 
 		console.error(
-			`Shaka error — category: ${category}, code: ${code}, severity: ${severity}`,
+			`Shaka error — category: ${error.category}, code: ${error.code}, severity: ${error.severity}`,
 			detail
 		);
 
-		playerError = { category, code, severity };
+		playerError = error;
 	}
 
 	function handleVariantChanged(event: Event) {
